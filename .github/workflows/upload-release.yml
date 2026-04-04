@@ -25,20 +25,25 @@ jobs:
             echo "tag=${{ inputs.tag }}" >> $GITHUB_OUTPUT
           fi
 
-      - name: Download all release assets
-        uses: robinraju/release-downloader@v1
-        with:
-          tag: ${{ steps.tag.outputs.tag }}
-          out-file-path: .
+      - name: Download assets via gh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download ${{ steps.tag.outputs.tag }} \
+            --repo FAForever/faf-gw-client \
+            --pattern "*.zip"
 
       - name: Upload all assets to R2
         env:
           AWS_ACCESS_KEY_ID: ${{ vars.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_BUCKET_API_URL: ${{ vars.R2_BUCKET_API_URL }}
         run: |
+          set -x
+          shopt -s nullglob
           for FILE in *.zip; do
             echo "Uploading $FILE"
             aws s3 cp "$FILE" \
-              ${{ vars.R2_BUCKET_PATH }}/"$FILE" \
-              --endpoint-url=${{ vars.R2_BUCKET_API_URL }}
+              "${{ vars.R2_BUCKET_PATH }}/${{ steps.tag.outputs.tag }}/$FILE" \
+              --endpoint-url=$AWS_BUCKET_API_URL
           done
